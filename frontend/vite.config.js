@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     base: '/',
     server: {
+      port: 5177,
+      strictPort: true,
       proxy: { '/api': { target: env.BACKEND_PROXY_TARGET || 'http://localhost:4040', changeOrigin: true } },
     },
   };
