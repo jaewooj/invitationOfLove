@@ -1,0 +1,17 @@
+# Enable mod_proxy and mod_proxy_http before loading this virtual host.
+# Replace DocumentRoot and Directory with the absolute path to frontend/dist.
+<VirtualHost *:80>
+    ServerName 211.195.202.221
+    DocumentRoot "/var/www/invitation/frontend/dist"
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyPass "/api/" "http://127.0.0.1:4040/api/"
+    ProxyPassReverse "/api/" "http://127.0.0.1:4040/api/"
+
+    <Directory "/var/www/invitation/frontend/dist">
+        Options -Indexes
+        AllowOverride None
+        Require all granted
+    </Directory>
+</VirtualHost>

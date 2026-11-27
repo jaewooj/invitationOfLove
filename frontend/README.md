@@ -35,7 +35,7 @@ npm run dev
 필요하면 `.env.example`을 `.env.local`로 복사하고 값을 변경합니다. 변경 후 Vite를 재시작합니다.
 
 - `BACKEND_PROXY_TARGET`: 로컬 백엔드 주소. 기본값은 `http://localhost:4040`.
-- `VITE_API_BASE_URL`: 배포용 API 주소. `/api`까지 포함합니다. 미설정 시 기존 Railway API를 사용합니다.
+- `VITE_API_BASE_URL`: API 주소. 기본값은 `/api`입니다. Apache가 같은 서버의 `http://127.0.0.1:4040/api`로 전달합니다. 기존에 설정한 외부 API 주소가 있다면 삭제하거나 `/api`로 바꾸고 빌드하세요.
 - `VITE_KAKAO_JAVASCRIPT_KEY`: 카카오지도 JavaScript 키. 미설정 시 기존 프로젝트의 최신 키를 사용합니다. 해당 앱의 카카오맵 서비스 활성화 및 접속 도메인 등록이 필요합니다.
 
 ## 기능 및 확인
@@ -53,4 +53,16 @@ npm run dev
 npm run build
 ```
 
-배포 전에 실제 계좌와 연락처, 배포 도메인의 지도 허용 설정, `VITE_API_BASE_URL`을 확인하세요. 이 작업은 로컬 소스 수정이며 자동으로 운영 사이트를 배포하지 않습니다.
+배포 전에 실제 계좌와 연락처, 배포 도메인의 지도 허용 설정을 확인하세요.
+
+## Apache 배포
+
+접속 흐름은 `브라우저 → Apache → /api 요청만 127.0.0.1:4040 백엔드`입니다. 브라우저는 `http://211.195.202.221`로 접속하며, 4040 포트를 외부에 공개할 필요가 없습니다. Apache와 Node.js는 같은 서버에서 실행하는 구성을 전제로 합니다.
+
+1. `backend/.env`에 `HOST=127.0.0.1`, `PORT=4040`과 해당 서버의 MySQL 접속 정보를 설정합니다. `backend` 폴더에서 `npm install` 후 `npm start`로 실행합니다. DB 초기화가 성공해야 API가 시작됩니다. 운영 환경에서는 사용하는 프로세스 관리자나 서비스로 Node.js를 계속 실행하세요.
+2. `frontend` 폴더에서 `npm install` 후 `npm run build`를 실행하고, `dist` 내용을 Apache의 웹 루트에 배포합니다. 소스와 `backend/.env`는 웹 루트 밖에 둡니다.
+3. 저장소의 `deploy/apache.conf.example`을 참고하여 Apache VirtualHost를 설정합니다. `DocumentRoot`와 `<Directory>`는 실제 배포 경로로 변경하고 `mod_proxy`, `mod_proxy_http`를 활성화합니다. 기존 VirtualHost를 사용한다면 그 설정에 `ProxyPass`, `ProxyPassReverse`, `ProxyRequests Off`, `ProxyPreserveHost On`을 추가합니다. HTTPS VirtualHost를 사용한다면 해당 설정에도 동일한 프록시 지시문을 적용합니다.
+4. Apache 설정 검사를 통과한 후 다시 로드합니다. Debian/Ubuntu에서는 `sudo a2enmod proxy proxy_http`, `sudo apache2ctl configtest`, `sudo systemctl reload apache2`를 사용합니다. 다른 운영체제에서는 해당 Apache 설치의 모듈 로드와 설정 검사·재시작 명령을 사용하세요.
+5. 서버 안에서 `curl http://127.0.0.1:4040/api/guestbook`, 외부에서 `curl http://211.195.202.221/api/guestbook`을 확인합니다. 두 요청 모두 JSON 배열이 반환되어야 합니다. 이후 브라우저에서 방명록 등록과 새로고침 후 유지 여부를 확인하세요.
+
+같은 출처의 Apache 프록시 요청에는 별도 CORS 설정이 필요 없습니다. 다른 출처에서 API를 직접 호출할 때만 `backend/.env`의 `CORS_ORIGINS`에 허용할 출처를 쉼표로 구분하여 설정합니다. 이 작업은 로컬 소스와 설정 예시 작성이며 실제 서버의 Apache 설정 변경이나 재배포는 포함하지 않습니다.

@@ -16,4 +16,4 @@ export const wedding = {
   images: Array.from({ length: 10 }, (_, index) => `/images/images${index + 1}.jpg`),
 };
 export const kakaoKey = import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY || 'a2b4c623febe8248c9f1b791cebccc13';
-export const apiBase = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? '/api' : 'https://invitationoflove.up.railway.app/api')).replace(/\/$/, '');
+export const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');

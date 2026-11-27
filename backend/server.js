@@ -13,22 +13,20 @@ console.log('DB 환경 변수:', {
 });
 
 const app = express();
-const PORT = process.env.PORT; // 환경변수 PORT 사용, 없으면 3001
+const PORT = Number(process.env.PORT || 4040);
+const HOST = process.env.HOST || '127.0.0.1';
 
 // CORS 설정
-const allowedOrigins = [
-  'https://invitationoflove.netlify.app',
-  'https://invitationoflove.netlify.app/', // 경로 끝에 / 추가한 것과 빼는 것을 동일하게 처리
-];
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(origin => origin.trim().replace(/\/$/, ''))
+  .filter(Boolean);
 
 app.use(cors({
   origin: function (origin, callback) {
     const isLocalDevelopment = process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
-    if (!origin || allowedOrigins.includes(origin) || isLocalDevelopment) {
-      callback(null, true);
-    } else {
-      callback(new Error('CORS 정책에 의해 차단된 요청입니다.'));
-    }
+    // Apache proxies same-origin requests; they do not need CORS headers.
+    callback(null, !origin || allowedOrigins.includes(origin) || isLocalDevelopment);
   },
   methods: ['GET', 'POST'],
 }));
@@ -113,8 +111,8 @@ app.get('/api/guestbook', (req, res) => {
 // Start accepting requests only after database initialization succeeds.
 initializeDatabase()
   .then(() => {
-    app.listen(PORT, () => {
-      console.log('Server listening on port', PORT);
+    app.listen(PORT, HOST, () => {
+      console.log(`Server listening on http://${HOST}:${PORT}`);
     });
   })
   .catch((err) => {
