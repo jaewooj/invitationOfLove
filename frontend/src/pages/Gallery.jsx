@@ -1,75 +1,84 @@
-import React, { useState } from 'react';
-import './Gallery.css';
+import { useEffect, useRef, useState } from 'react';
+import { FiX, FiChevronLeft, FiChevronRight, FiMaximize2 } from 'react-icons/fi';
+import { wedding } from '../config/wedding';
 
-const images = [
-  '/images/main_img.png',
-  '/images/main_img1.png',
-  '/images/main_img.png',
-  '/images/main_img1.png',
-  '/images/main_img.png',
-  '/images/main_img1.png',
-  '/images/main_img.png',
-  '/images/main_img1.png',
-  '/images/main_img.png',
-  '/images/main_img1.png',
-  '/images/main_img.png',
-  '/images/main_img1.png',
-  '/images/main_img.png',
-  '/images/main_img1.png',
-  '/images/main_img.png',
-  // 더 많은 이미지 경로 추가 가능
-];
+export default function Gallery() {
+  const [selected, setSelected] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const dialog = useRef(null);
+  const touch = useRef(null);
+  const swiped = useRef(false);
+  const images = wedding.images;
 
-const Gallery = () => {
-  const [visibleCount, setVisibleCount] = useState(9);
-  const [popupIndex, setPopupIndex] = useState(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const modal = dialog.current;
+    if (!modal.open) modal.showModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = overflow; };
+  }, [expanded]);
 
-  const handleMore = () => setVisibleCount((prev) => prev + 10);
-  const openPopup = (index) => setPopupIndex(index);
-  const closePopup = () => setPopupIndex(null);
-  const prevImage = () => setPopupIndex((prev) => (prev > 0 ? prev - 1 : prev));
-  const nextImage = () => setPopupIndex((prev) => (prev < images.length - 1 ? prev + 1 : prev));
+  const move = step => setSelected(current => (current + step + images.length) % images.length);
+  function close() {
+    dialog.current.close();
+    setExpanded(false);
+  }
+  function startTouch(event) {
+    const { clientX, clientY } = event.touches[0];
+    touch.current = { x: clientX, y: clientY };
+    swiped.current = false;
+  }
+  function endTouch(event) {
+    if (!touch.current) return;
+    const deltaX = touch.current.x - event.changedTouches[0].clientX;
+    const deltaY = touch.current.y - event.changedTouches[0].clientY;
+    if (Math.abs(deltaX) > 45 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      swiped.current = true;
+      move(deltaX > 0 ? 1 : -1);
+    }
+    touch.current = null;
+  }
+  function handleKeys(event) {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      move(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  }
 
-  return (
-    <div className="gallery-section">
-      <h2>Gallery</h2>
-      <div className="gallery-grid">
-        {images.slice(0, visibleCount).map((src, idx) => (
-          <div key={idx} className="gallery-thumb" onClick={() => openPopup(idx)}>
-            <img src={src} alt={`갤러리${idx + 1}`} />
-          </div>
-        ))}
+  return <section id="gallery" className="section gallery-section">
+    <p className="eyebrow">OUR MOMENTS</p>
+    <h2>함께라서 빛나는 순간</h2>
+    <p className="section-description">우리의 소소한 일상이, 가장 특별한 기억으로.</p>
+
+    <div className="gallery-album" role="region" aria-label="두 사람의 사진 앨범">
+      <button className="gallery-featured" onClick={() => { if (!swiped.current) setExpanded(true); swiped.current = false; }} onTouchStart={startTouch} onTouchEnd={endTouch} onTouchCancel={() => { touch.current = null; }} onKeyDown={handleKeys} aria-label={`사진 ${selected + 1} 크게 보기`}>
+        <img src={images[selected]} alt={`두 사람의 추억 ${selected + 1}`} draggable={false} />
+        <span className="gallery-expand"><FiMaximize2 aria-hidden="true" /> 크게 보기</span>
+      </button>
+      <div className="gallery-controls">
+        <button onClick={() => move(-1)} aria-label="이전 사진"><FiChevronLeft aria-hidden="true" /></button>
+        <span className="gallery-position" aria-live="polite" aria-atomic="true"><strong>{String(selected + 1).padStart(2, '0')}</strong><span aria-hidden="true"> / </span><span className="sr-only">번째 사진, 전체 </span>{String(images.length).padStart(2, '0')}</span>
+        <button onClick={() => move(1)} aria-label="다음 사진"><FiChevronRight aria-hidden="true" /></button>
       </div>
-
-      {visibleCount < images.length && (
-        <button className="load-more" onClick={handleMore}>더보기</button>
-      )}
-    {popupIndex !== null && (
-        <>
-            <div className="popup-backdrop" onClick={closePopup}></div>
-            <div className="popup-overlay" onClick={closePopup}>
-            <div className="popup-inner" onClick={(e) => e.stopPropagation()}>
-                <button className="close-btn" onClick={closePopup}>✖</button>
-                <div className="popup-image-wrapper">
-                    <button className="nav-btn left" onClick={prevImage}>
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
-                            <path d="M15 6L9 12L15 18" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                    </button>
-                <img src={images[popupIndex]} alt={`팝업 이미지 ${popupIndex + 1}`} />
-                    <button className="nav-btn right" onClick={nextImage}>
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
-                            <path d="M9 6L15 12L9 18" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                    </button>
-                </div>
-                <p className="image-index">{popupIndex + 1} / {images.length}</p>
-            </div>
-            </div>
-        </>
-      )}
+      <div className="gallery-thumbnails" role="group" aria-label="사진 선택">
+        {images.map((src, index) => <button key={src} className={`gallery-thumbnail ${selected === index ? 'is-selected' : ''}`} onClick={() => setSelected(index)} aria-label={`사진 ${index + 1} 선택`} aria-pressed={selected === index}>
+          <img src={src} alt="" loading="lazy" draggable={false} />
+        </button>)}
+      </div>
     </div>
-  );
-};
+    <p className="gallery-note">작은 사진을 눌러 골라보세요.<br />큰 사진은 옆으로 넘기거나 눌러서 확대할 수 있어요.</p>
 
-export default Gallery;
+    <dialog ref={dialog} className="photo-dialog" aria-label="사진 크게 보기" onCancel={() => setExpanded(false)} onClose={() => setExpanded(false)} onClick={event => { if (event.target === dialog.current) close(); }} onKeyDown={handleKeys}>
+      {expanded && <div className="photo-dialog-inner">
+        <button className="dialog-close" onClick={close} aria-label="사진 닫기"><FiX /></button>
+        <img src={images[selected]} alt={`두 사람의 사진 ${selected + 1}`} onTouchStart={startTouch} onTouchEnd={endTouch} onTouchCancel={() => { touch.current = null; }} draggable={false} />
+        <div className="dialog-controls">
+          <button onClick={() => move(-1)} aria-label="확대 사진 이전"><FiChevronLeft /></button>
+          <span aria-live="polite">{selected + 1} / {images.length}</span>
+          <button onClick={() => move(1)} aria-label="확대 사진 다음"><FiChevronRight /></button>
+        </div>
+      </div>}
+    </dialog>
+  </section>;
+}

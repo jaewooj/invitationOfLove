@@ -1,89 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import './GuestBook.css';
+import { useState, useEffect, useCallback } from 'react';
+import { FiMessageSquare, FiRefreshCw } from 'react-icons/fi';
+import { apiBase } from '../config/wedding';
+import { requestJson } from '../utils/request';
 
-const GuestBook = () => {
-    const [entries, setEntries] = useState([]);
-    const [name, setName] = useState('');
-    const [message, setMessage] = useState('');
-
-    // 방명록 글을 처음 렌더링할 때 가져오는 함수
-    const fetchEntries = async () => {
-        try {
-            const response = await fetch('https://invitationoflove.up.railway.app/api/guestbook');
-            const data = await response.json();
-            setEntries(data); // 최신 방명록 목록으로 상태 업데이트
-        } catch (error) {
-            console.error('데이터 가져오기 실패:', error);
-            alert('방명록을 가져오는 데 실패했습니다.');
-        }
-    };
-
-    // 페이지가 처음 로드될 때 방명록을 가져오는 useEffect
-    useEffect(() => {
-        fetchEntries();
-    }, []); // 빈 배열을 넣어 컴포넌트가 마운트될 때 한 번만 실행
-
-    // 방명록 글 제출 처리
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (name.trim() && message.trim()) {
-            const newEntry = { name, message };
-
-            try {
-                const response = await fetch('https://invitationoflove.up.railway.app/api/guestbook', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(newEntry),
-                });
-
-                if (response.ok) {
-                    // 새 글이 성공적으로 추가되면 최신 방명록을 다시 가져오기
-                    fetchEntries();
-                    setName('');
-                    setMessage('');
-                } else {
-                    const errorData = await response.json();
-                    alert(`에러: ${errorData.error}`);
-                }
-            } catch (error) {
-                console.error('서버 요청 실패:', error);
-                alert('서버와의 통신에 실패했습니다.');
-            }
-        }
-    };
-
-    return (
-        <div className="guestbook-container">
-            <h2 className="guestbook-title">📖 방명록</h2>
-            <form onSubmit={handleSubmit} className="guestbook-form">
-                <input
-                    type="text"
-                    placeholder="이름"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="guestbook-input"
-                    required
-                />
-                <textarea
-                    placeholder="메시지를 남겨주세요"
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    className="guestbook-textarea"
-                    required
-                />
-                <button type="submit" className="guestbook-button">남기기</button>
-            </form>
-            <ul className="guestbook-list">
-                {entries.map((entry, index) => (
-                    <li key={index} className="guestbook-entry">
-                        <strong>{entry.name}</strong>: {entry.message}
-                    </li>
-                ))}
-            </ul>
-        </div>
-    );
-};
-
-export default GuestBook;
+export default function GuestBook() {
+  const [entries, setEntries] = useState([]);
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [visible, setVisible] = useState(3);
+  const fetchEntries = useCallback(async signal => {
+    setLoading(true); setLoadError('');
+    try {
+      const data = await requestJson(`${apiBase}/guestbook`, { signal });
+      if (!Array.isArray(data)) throw new Error('Invalid response');
+      setEntries(data);
+    } catch {
+      if (signal?.aborted) return;
+      setLoadError('축하 메시지를 불러오지 못했어요. 잠시 후 다시 시도해주세요.');
+    } finally { if (!signal?.aborted) setLoading(false); }
+  }, []);
+  useEffect(() => { const request = new AbortController(); fetchEntries(request.signal); return () => request.abort(); }, [fetchEntries]);
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (saving) return;
+    if (!name.trim() || !message.trim()) { setNotice('이름과 축하 메시지를 입력해주세요.'); return; }
+    setSaving(true); setNotice('');
+    try {
+      await requestJson(`${apiBase}/guestbook`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim(), message: message.trim() }) });
+      setName(''); setMessage(''); setNotice('따뜻한 축하 메시지를 남겨주셔서 감사합니다.');
+      await fetchEntries();
+    } catch { setNotice('저장 결과를 확인하지 못했어요. 새로고침으로 등록 여부를 확인한 뒤 다시 시도해주세요.'); }
+    finally { setSaving(false); }
+  }
+  return <section id="guestbook" className="section guestbook-section"><p className="eyebrow">GUEST BOOK</p><h2>따뜻한 한마디</h2><p className="section-description">두 사람의 시작에 축하의 마음을 남겨주세요.</p>
+    <form className="guestbook-form" onSubmit={handleSubmit}><label htmlFor="guest-name">보내는 분</label><input id="guest-name" autoComplete="name" placeholder="이름을 입력해주세요" maxLength={100} value={name} onChange={e => setName(e.target.value)} required disabled={saving} /><label htmlFor="guest-message">축하 메시지</label><textarea id="guest-message" placeholder="오래도록 기억할 따뜻한 마음을 전해주세요." rows={4} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} required disabled={saving} /><span className="character-count">{message.length} / 1,000</span><button className="button button-primary" disabled={saving} type="submit"><FiMessageSquare aria-hidden="true" />{saving ? '마음을 전하고 있어요…' : '축하의 마음 남기기'}</button><p className="inline-notice" role="status">{notice}</p></form>
+    <div className="guestbook-list-heading"><h3>함께 보내주신 마음 <span>{entries.length}</span></h3><button className="text-button" onClick={() => fetchEntries()} disabled={loading} aria-label="방명록 새로고침"><FiRefreshCw /></button></div>
+    {loading ? <p className="empty-state" role="status">축하 메시지를 불러오고 있어요.</p> : loadError ? <div className="empty-state" role="status"><p>{loadError}</p><button className="text-button" onClick={() => fetchEntries()}>다시 불러오기</button></div> : !entries.length ? <p className="empty-state">가장 먼저 두 사람을 축하해주세요.</p> : <ul className="guestbook-list">{entries.slice(0, visible).map(entry => <li key={entry.id}><div><strong>{entry.name}</strong>{entry.created_at && !Number.isNaN(Date.parse(entry.created_at)) && <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time>}</div><p>{entry.message}</p></li>)}</ul>}
+    {entries.length > visible && <button className="button button-outline" onClick={() => setVisible(n => n + 5)}>축하 메시지 더 보기</button>}
+  </section>;
+}

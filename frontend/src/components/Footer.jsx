@@ -1,93 +1,19 @@
-import React, { useEffect } from 'react';
-import './Footer.css';
-import { FaComment, FaLink } from 'react-icons/fa';
+import { useState } from 'react';
+import { FiShare2, FiLink, FiHeart } from 'react-icons/fi';
+import { wedding } from '../config/wedding';
+import { copyText } from '../utils/clipboard';
 
-const Footer = () => {
-    const WEDDING_URL = 'https://invitationoflove.netlify.app'; // 여기에 실제 청첩장 URL 입력
-
-    useEffect(() => {
-        const loadKakaoSdk = () => {
-            if (!window.Kakao) {
-                const script = document.createElement('script');
-                script.src = 'https://developers.kakao.com/sdk/js/kakao.js';
-                script.async = true;
-                script.onload = () => {
-                    if (window.Kakao && !window.Kakao.isInitialized()) {
-                        window.Kakao.init('32cc479b4f2d09792eebb78d6ad84755');
-                        console.log('✅ Kakao SDK 초기화 완료');
-                    }
-                };
-                document.head.appendChild(script);
-            } else {
-                if (!window.Kakao.isInitialized()) {
-                    window.Kakao.init('32cc479b4f2d09792eebb78d6ad84755');
-                    console.log('✅ Kakao SDK 초기화 재실행');
-                }
-            }
-        };
-    
-        loadKakaoSdk();
-    }, []);
-
-    // 카카오톡 공유하기
-    const handleKakaoShare = () => {
-        if (!window.Kakao || !window.Kakao.isInitialized()) {
-            alert('카카오 SDK가 아직 초기화되지 않았습니다. 잠시 후 다시 시도해주세요.');
-            return;
-        }
-    
-        if (!window.Kakao.Link) {
-            alert('카카오 링크 기능이 로드되지 않았습니다. 새로고침 후 다시 시도해주세요.');
-            return;
-        }
-    
-        window.Kakao.Link.sendDefault({
-            objectType: 'feed',
-            content: {
-                title: '정아들 ❤️ 서딸램 우리 결혼합니다',
-                imageUrl: 'https://invitationoflove.netlify.app/images/main_img.png',
-                link: {
-                    mobileWebUrl: WEDDING_URL,
-                    webUrl: WEDDING_URL,
-                },
-            },
-            buttons: [
-                {
-                    title: '청첩장 보기',
-                    link: {
-                        mobileWebUrl: WEDDING_URL,
-                        webUrl: WEDDING_URL,
-                    },
-                },
-            ],
-        });
-    };
-    
-
-    // 주소 복사하기
-    const handleCopyAddress = async () => {
-        try {
-            await navigator.clipboard.writeText(WEDDING_URL);
-            alert('주소가 복사되었습니다!');
-        } catch (err) {
-            alert('복사에 실패했습니다. 브라우저 설정을 확인해주세요.');
-        }
-    };
-
-    return (
-        <footer id="footer">
-            <div className="share-container">
-                <div className="share-item" onClick={handleKakaoShare}>
-                    <FaComment className="icon" />
-                    <span>카카오톡으로 공유하기</span>
-                </div>
-                <div className="share-item" onClick={handleCopyAddress}>
-                    <FaLink className="icon" />
-                    <span>청첩장 주소 복사하기</span>
-                </div>
-            </div>
-        </footer>
-    );
-};
-
-export default Footer;
+export default function Footer() {
+  const [notice, setNotice] = useState('');
+  const url = window.location.origin + window.location.pathname;
+  async function copy() {
+    try { await copyText(url); setNotice('청첩장 주소를 복사했어요. 소중한 분께 전해주세요.'); }
+    catch { setNotice(`아래 주소를 길게 눌러 복사해주세요: ${url}`); }
+  }
+  async function share() {
+    if (!navigator.share) { await copy(); return; }
+    try { await navigator.share({ title: `${wedding.groom} · ${wedding.bride}의 결혼식`, text: `${wedding.dateLabel}, ${wedding.venue}에서 만나요.`, url }); }
+    catch (error) { if (error.name !== 'AbortError') await copy(); }
+  }
+  return <footer className="footer"><div className="share-buttons"><button className="button button-outline" onClick={share}><FiShare2 aria-hidden="true" /> 청첩장 공유</button><button className="button button-outline" onClick={copy}><FiLink aria-hidden="true" /> 링크 복사</button></div><p className="inline-notice" role="status">{notice}</p><div className="footer-mark"><FiHeart aria-hidden="true" /><span>with love, always</span></div><p className="footer-date">{wedding.groom} & {wedding.bride} · {new Date(wedding.date).toLocaleDateString('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).toUpperCase()}</p><a href="#" className="back-to-top">맨 위로</a></footer>;
+}

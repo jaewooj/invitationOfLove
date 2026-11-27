@@ -1,19 +1,19 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
+require("dotenv").config();
 
 console.log('DB 환경 변수:', {
   host: process.env.DB_HOST,
   user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
   port: process.env.DB_PORT,
 });
 
 const app = express();
-const PORT = process.env.PORT || 3001; // 환경변수 PORT 사용, 없으면 3001
+const PORT = process.env.PORT; // 환경변수 PORT 사용, 없으면 3001
 
 // CORS 설정
 const allowedOrigins = [
@@ -23,7 +23,8 @@ const allowedOrigins = [
 
 app.use(cors({
   origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
+    const isLocalDevelopment = process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
+    if (!origin || allowedOrigins.includes(origin) || isLocalDevelopment) {
       callback(null, true);
     } else {
       callback(new Error('CORS 정책에 의해 차단된 요청입니다.'));
@@ -34,75 +35,59 @@ app.use(cors({
 
 app.use(express.json());
 
-// MySQL 연결 풀 설정
-const pool = mysql.createPool({
+// Initialize the database before opening the application connection pool.
+const databaseName = process.env.DB_NAME || 'invitation';
+const connectionConfig = {
   host: process.env.DB_HOST,
   port: process.env.DB_PORT,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-});
+};
+let pool;
 
-// DB 연결 및 데이터베이스, 테이블 자동 생성
-pool.getConnection((err, connection) => {
-  if (err) {
-    console.error('MySQL 연결 실패:', err);
-    return;
+async function initializeDatabase() {
+  const connection = mysql.createConnection(connectionConfig).promise();
+  try {
+    await connection.query('CREATE DATABASE IF NOT EXISTS ?? CHARACTER SET utf8mb4', [databaseName]);
+    await connection.query('USE ??', [databaseName]);
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS guestbook (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        message TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+  } finally {
+    await connection.end();
   }
-  console.log('MySQL 연결 성공!');
 
-  // 데이터베이스가 존재하지 않으면 생성
-  const createDatabaseQuery = `CREATE DATABASE IF NOT EXISTS ${process.env.DB_NAME || 'invitationoflove'}`;
-  connection.query(createDatabaseQuery, (err, result) => {
-    if (err) {
-      console.error('데이터베이스 생성 실패:', err);
-    } else {
-      console.log('✅ 데이터베이스 확인 완료!');
-    }
-
-    // 데이터베이스 선택
-    connection.changeUser({ database: process.env.DB_NAME || 'invitationoflove' }, (err) => {
-      if (err) {
-        console.error('데이터베이스 변경 실패:', err);
-        return;
-      }
-
-      // 테이블이 없으면 자동 생성
-      const createTableQuery = `
-        CREATE TABLE IF NOT EXISTS guestbook (
-          id INT AUTO_INCREMENT PRIMARY KEY,
-          name VARCHAR(100) NOT NULL,
-          message TEXT NOT NULL,
-          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-      `;
-      connection.query(createTableQuery, (err, result) => {
-        if (err) {
-          console.error('테이블 생성 실패:', err);
-        } else {
-          console.log('✅ guestbook 테이블 확인 완료!');
-        }
-      });
-    });
+  pool = mysql.createPool({
+    ...connectionConfig,
+    database: databaseName,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
   });
-  connection.release();
-});
+  console.log('Database and guestbook table ready:', databaseName);
+}
 
 // 방명록 글 저장 API (POST)
 app.post('/api/guestbook', (req, res) => {
-  const { name, message } = req.body;
+  const { name, message } = req.body || {};
 
   // 이름과 메시지가 없으면 오류 응답
-  if (!name || !message) {
+  if (typeof name !== 'string' || typeof message !== 'string' || !name.trim() || !message.trim()) {
     return res.status(400).json({ error: '이름과 메시지를 모두 입력해야 합니다.' });
+  }
+
+  if (name.trim().length > 100 || message.trim().length > 1000) {
+    return res.status(400).json({ error: '이름은 100자, 메시지는 1,000자 이내로 입력해주세요.' });
   }
 
   // 방명록 글을 데이터베이스에 저장
   const query = 'INSERT INTO guestbook (name, message) VALUES (?, ?)';
-  pool.query(query, [name, message], (err, result) => {
+  pool.query(query, [name.trim(), message.trim()], (err, result) => {
     if (err) {
       console.error('방명록 저장 실패:', err);
       return res.status(500).json({ error: '데이터베이스 오류' });
@@ -125,7 +110,14 @@ app.get('/api/guestbook', (req, res) => {
   });
 });
 
-// 서버 실행
-app.listen(PORT, () => {
-  console.log(`서버가 ${PORT} 포트에서 실행 중입니다.`);
-});
+// Start accepting requests only after database initialization succeeds.
+initializeDatabase()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log('Server listening on port', PORT);
+    });
+  })
+  .catch((err) => {
+    console.error('Database initialization failed:', err.message);
+    process.exitCode = 1;
+  });

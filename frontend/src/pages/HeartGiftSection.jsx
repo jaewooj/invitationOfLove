@@ -1,92 +1,13 @@
-import React from 'react';
-import { FiCopy } from 'react-icons/fi';
-import { SiKakaotalk } from 'react-icons/si';
-import { FaPhoneAlt, FaSms } from 'react-icons/fa';
-import './HeartGiftSection.css';
+import { useState } from 'react';
+import { FiHeart, FiCopy, FiPlus } from 'react-icons/fi';
+import { wedding } from '../config/wedding';
+import { copyText } from '../utils/clipboard';
 
-const HeartGiftSection = () => {
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text);
-    alert('계좌번호가 복사되었습니다!');
-  };
-
-  const AccountCard = ({ title, name, bank, account, phone, kakaoLink }) => (
-    <div className="account-card">
-      <div className="account-header">
-        <span className="relation">{title}</span>
-        <span className="name">{name}</span>
-      </div>
-      <div className="account-info">
-        <span>{bank} {account}</span>
-      </div>
-      <div className="account-actions">
-        <button className="copy-btn" onClick={() => copyToClipboard(`${bank} ${account}`)}>
-          <FiCopy /> 복사
-        </button>
-        {kakaoLink && (
-          <a className="kakao-btn" href={kakaoLink} target="_blank" rel="noopener noreferrer">
-            <SiKakaotalk /> 송금
-          </a>
-        )}
-        {phone && (
-          <>
-            <a className="call-btn" href={`tel:${phone}`}>
-              <FaPhoneAlt /> 전화
-            </a>
-            <a className="sms-btn" href={`sms:${phone}`}>
-              <FaSms /> 문자
-            </a>
-          </>
-        )}
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="heart-gift-section">
-      <h2 className="section-title">💌 마음 전하실 곳</h2>
-
-      <div className="family-section">
-        <details>
-          <summary>신랑측</summary>
-          <AccountCard
-            title="신랑"
-            name="김수호"
-            bank="국민"
-            account="123-456-78901234"
-            phone="01012345678"
-            kakaoLink="https://qr.kakaopay.com/EXAMPLE1"
-          />
-          <AccountCard
-            title="혼주"
-            name="김상철"
-            bank="국민"
-            account="234-567-89012345"
-            phone="01023456789"
-          />
-        </details>
-
-        <details>
-          <summary>신부측</summary>
-          <AccountCard
-            title="신부"
-            name="서예진"
-            bank="신한"
-            account="345-678-90123456"
-            phone="01034567890"
-            kakaoLink="https://qr.kakaopay.com/EXAMPLE2"
-          />
-          <AccountCard
-            title="혼주"
-            name="서정우"
-            bank="신한"
-            account="456-789-01234567"
-            phone="01045678901"
-          />
-        </details>
-      </div>
-    </div>
-  );
-};
-
-export default HeartGiftSection;
+export default function HeartGiftSection() {
+  const [notice, setNotice] = useState('');
+  async function copy(account) {
+    try { await copyText(account.account); setNotice(`${account.name}님의 계좌번호를 복사했어요.`); }
+    catch { setNotice('계좌번호를 길게 눌러 직접 복사해주세요.'); }
+  }
+  return <section id="gift" className="section gift-section"><FiHeart className="section-icon" aria-hidden="true" /><p className="eyebrow">WITH GRATITUDE</p><h2>마음 전하실 곳</h2><p className="section-description">멀리서도 축복을 전해주시는 마음,<br />감사히 간직하겠습니다.</p><div className="account-groups">{[['groom', '신랑 측'], ['bride', '신부 측']].map(([side, label]) => <details key={side}><summary>{label} 계좌번호 <FiPlus aria-hidden="true" /></summary><div className="account-content">{wedding.accounts[side].length ? wedding.accounts[side].map(account => <div className="account-row" key={account.account}><div><strong>{account.name}</strong><p>{account.bank} {account.account}</p></div><button className="text-button" onClick={() => copy(account)} aria-label={`${account.name} 계좌번호 복사`}><FiCopy /> 복사</button></div>) : <p className="empty-account">계좌 정보는 준비 중입니다.<br />함께 축하해주시는 마음에 감사드립니다.</p>}</div></details>)}</div><p role="status" className="inline-notice">{notice}</p></section>;
+}

@@ -1,112 +1,41 @@
-import React, { useEffect, useState, useRef } from 'react';
-import './WeddingMap.css'
+import { useEffect, useRef, useState } from 'react';
+import { FiMapPin, FiCopy, FiRefreshCw, FiNavigation } from 'react-icons/fi';
+import { wedding } from '../config/wedding';
+import { loadKakaoMap } from '../utils/kakaoMap';
+import { copyText } from '../utils/clipboard';
+import DirectionDt from './DirectionDt';
 
-const WeddingMap = () => {
-    const mapRef = useRef(null);
-    useEffect(() => {
-        if (window.kakao && window.kakao.maps) {
-            window.kakao.maps.load(() => {
-              const container = mapRef.current;
-              const options = {
-                center: new window.kakao.maps.LatLng(37.51583923789284, 126.72252151056179),
-                level: 3,
-              };
-      
-              const map = new window.kakao.maps.Map(container, options);
-              // 지도 고정
-              map.setDraggable(false); // 드래그 불가
-              map.setZoomable(false); //확대 축수 비활성화
-
-              
-            // 확대/축소 버튼 추가
-            const zoomControl = new window.kakao.maps.ZoomControl();
-            map.addControl(zoomControl, window.kakao.maps.ControlPosition.RIGHT);
-      
-              const marker = new window.kakao.maps.Marker({
-                position: options.center,
-                map,
-              });
-      
-              const infowindow = new window.kakao.maps.InfoWindow({
-                content: '<div style="padding:5px;font-size:14px;">웨스턴팰리스웨딩하우스</div>',
-              });
-              infowindow.open(map, marker);
-            });
-          }
-        }, []);
-      
-
-    return (
-        <div className="map-section">
-            <h2>오시는 길</h2>
-            <p><strong>주소:</strong> 인천 부평구 부평대로 283 웨스턴팰리스웨딩하우스</p>
-            <div
-                id="map"
-                // ref={mapContainerRef}
-                ref={mapRef}
-                style={{ width: '100%', height: '300px', borderRadius: '12px', marginTop: '10px' }}
-            ></div>
-            <p>
-                지도를 자세히 보려면{" "}
-                <a
-                    href="https://map.kakao.com/?q=웨스턴팰리스웨딩하우스"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    여기를 눌러주세요
-                </a>
-            </p>
-            <div style={{ marginTop: '16px', display: 'flex', justifyContent:'center', gap: '10px' }}>
-                <a
-                    href={`https://map.kakao.com/link/to/웨스턴팰리스웨딩하우스,37.51583923789284, 126.72252151056179`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                        backgroundColor: '#fee500',
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        color: '#000',
-                        fontWeight: 'bold',
-                        textDecoration: 'none',
-                    }}
-                >
-                    🟡 카카오내비
-                </a>
-
-                <a
-                    href={`tmap://route?goalname=웨스턴팰리스웨딩하우스&goalx=126.72252151056179&goaly=37.51583923789284&reqCoordType=WGS84GEO&resCoordType=WGS84GEO`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                        backgroundColor: '#03c75a',
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        color: '#fff',
-                        fontWeight: 'bold',
-                        textDecoration: 'none',
-                    }}
-                >
-                    💚 티맵
-                </a>
-
-                <a
-                    href={`nmap://route/car?dlat=37.51583923789284&dlng=126.72252151056179&dname=웨스턴팰리스웨딩하우스&appname=com.example.myapp`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                        backgroundColor: '#00c73c',
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        color: '#fff',
-                        fontWeight: 'bold',
-                        textDecoration: 'none',
-                    }}
-                >
-                    📗 네이버지도
-                </a>
-            </div>
-        </div>
-    );
-};
-
-export default WeddingMap;
+export default function WeddingMap() {
+  const container = useRef(null);
+  const [status, setStatus] = useState('loading');
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState('');
+  const kakaoUrl = `https://map.kakao.com/link/to/${encodeURIComponent(wedding.venue)},${wedding.latitude},${wedding.longitude}`;
+  useEffect(() => {
+    let cancelled = false, observer;
+    setStatus('loading');
+    loadKakaoMap().then(maps => {
+      if (cancelled || !container.current) return;
+      const center = new maps.LatLng(wedding.latitude, wedding.longitude);
+      container.current.replaceChildren();
+      const map = new maps.Map(container.current, { center, level: 3 });
+      map.setDraggable(false);
+      map.setZoomable(false);
+      map.addControl(new maps.ZoomControl(), maps.ControlPosition.RIGHT);
+      new maps.Marker({ position: center, map });
+      observer = new ResizeObserver(() => { map.relayout(); map.setCenter(center); });
+      observer.observe(container.current);
+      setStatus('ready');
+    }).catch(() => { if (!cancelled) setStatus('error'); });
+    return () => { cancelled = true; observer?.disconnect(); };
+  }, [attempt]);
+  async function copyAddress() {
+    try { await copyText(wedding.address); setNotice('주소를 복사했어요.'); }
+    catch { setNotice('복사하지 못했어요. 아래 주소를 길게 눌러 복사해주세요.'); }
+  }
+  return <section id="location" className="section location-section"><p className="eyebrow">LOCATION</p><h2>만나는 곳</h2><p className="venue-name">{wedding.venue}</p><p className="venue-address"><FiMapPin aria-hidden="true" />{wedding.address}</p><button className="text-button" onClick={copyAddress}><FiCopy aria-hidden="true" /> 주소 복사</button><p className="inline-notice" role="status">{notice}</p>
+    <div className="map-frame"><div ref={container} className="kakao-map" aria-label={`${wedding.venue} 위치 지도`} />{status !== 'ready' && <div className="map-state">{status === 'loading' ? <><span className="spinner" /><p>오시는 길을 불러오고 있어요.</p></> : <><FiMapPin /><p>지도를 불러오지 못했어요.</p><span>아래 길찾기로 위치를 확인해주세요.</span><button className="text-button" onClick={() => setAttempt(n => n + 1)}><FiRefreshCw /> 다시 불러오기</button></>}</div>}</div>
+    <div className="navigation-links"><a className="button kakao-link" href={kakaoUrl} target="_blank" rel="noopener noreferrer"><FiNavigation aria-hidden="true" /> 카카오맵 길찾기</a><a className="button button-outline" href={`https://map.naver.com/p/search/${encodeURIComponent(wedding.venue)}`} target="_blank" rel="noopener noreferrer">네이버지도</a></div>
+    <DirectionDt />
+  </section>;
+}

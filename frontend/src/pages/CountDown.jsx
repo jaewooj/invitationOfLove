@@ -1,72 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import './CountDown.css';
+import { useState, useEffect } from 'react';
+import { wedding } from '../config/wedding';
 
-const CountDown = () => {
-    const targetDate = new Date("2025-09-13T12:10:00");
-
-    const calculateTimeLeft = () => {
-        const now = new Date();
-        const difference = targetDate - now;
-
-        if (difference <= 0) {
-            return {
-                days: '00',
-                hours: '00',
-                minutes: '00',
-                seconds: '00',
-                totalDays: 0
-            };
-        }
-
-        const days = Math.floor(difference / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
-        const minutes = Math.floor((difference / 1000 / 60) % 60);
-        const seconds = Math.floor((difference / 1000) % 60);
-
-        return {
-            days: String(days).padStart(2, '0'),
-            hours: String(hours).padStart(2, '0'),
-            minutes: String(minutes).padStart(2, '0'),
-            seconds: String(seconds).padStart(2, '0'),
-            totalDays: days + 1
-        };
-    };
-
-    const [timeLeft, setTimeLeft] = useState(calculateTimeLeft());
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setTimeLeft(calculateTimeLeft());
-        }, 1000);
-        return () => clearInterval(timer);
-    }, []);
-
-    return (
-        <div className="countdown-wrapper">
-            <div className="countdown">
-                <div className="countdown-box">
-                    <div className="countdown-number">{timeLeft.days}</div>
-                    <div className="countdown-label">DAYS</div>
-                </div>
-                <span>:</span>
-                <div className="countdown-box">
-                    <div className="countdown-number">{timeLeft.hours}</div>
-                    <div className="countdown-label">HOUR</div>
-                </div>
-                <span>:</span>
-                <div className="countdown-box">
-                    <div className="countdown-number">{timeLeft.minutes}</div>
-                    <div className="countdown-label">MIN</div>
-                </div>
-                <span>:</span>
-                <div className="countdown-box">
-                    <div className="countdown-number">{timeLeft.seconds}</div>
-                    <div className="countdown-label">SEC</div>
-                </div>
-            </div>
-            <p className="countdown-text">지훈 <span style={{ color: 'red' }}>❤️</span> 예진의 결혼식이 <span style={{ color: 'red' }}>{timeLeft.totalDays}일</span> 남았습니다.</p>
-        </div>
-    );
-};
-
-export default CountDown;
+export default function CountDown() {
+  const target = new Date(wedding.date).getTime();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const difference = target - now;
+  if (difference <= 0) return <p className="anniversary-message">부부로 함께 걸어온 <strong>{Math.floor((now - target) / 86400000) + 1}일</strong><br /><span>그날의 설렘을, 오늘도 기억합니다.</span></p>;
+  const values = [Math.floor(difference / 86400000), Math.floor(difference / 3600000) % 24, Math.floor(difference / 60000) % 60, Math.floor(difference / 1000) % 60];
+  return <div className="countdown" aria-label="결혼식까지 남은 시간">{values.map((value, i) => <div key={i}><strong>{String(value).padStart(2, '0')}</strong><small>{['DAYS', 'HOURS', 'MIN', 'SEC'][i]}</small></div>)}</div>;
+}
