@@ -3,6 +3,8 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
+const { createInvitationTables, createInvitationRouter, createInvitationHtmlHandler, mediaDirectory } = require('./invitations');
+const { createAuthTables, sessionMiddleware, createAuthRouter, createAdminRouter } = require('./auth');
 require("dotenv").config();
 
 console.log('DB 환경 변수:', {
@@ -13,6 +15,7 @@ console.log('DB 환경 변수:', {
 });
 
 const app = express();
+app.set('trust proxy', 'loopback');
 const PORT = Number(process.env.PORT || 4040);
 const HOST = process.env.HOST || '127.0.0.1';
 
@@ -23,15 +26,22 @@ const allowedOrigins = (process.env.CORS_ORIGINS || '')
   .filter(Boolean);
 
 app.use(cors({
+  credentials: true,
   origin: function (origin, callback) {
     const isLocalDevelopment = process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
     // Apache proxies same-origin requests; they do not need CORS headers.
     callback(null, !origin || allowedOrigins.includes(origin) || isLocalDevelopment);
   },
-  methods: ['GET', 'POST'],
+  methods: ['GET', 'POST', 'PUT'],
 }));
 
-app.use(express.json());
+app.use(express.json({ limit: '25mb' }));
+app.use('/api/media', express.static(mediaDirectory, { maxAge: '30d', immutable: true, setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff') }));
+app.use((error, req, res, next) => {
+  if (error.type === 'entity.too.large') return res.status(413).json({ error: '사진 용량이 너무 커요. 사진 수를 줄인 뒤 다시 시도해주세요.' });
+  if (error instanceof SyntaxError && error.status === 400) return res.status(400).json({ error: '입력 내용을 확인해주세요.' });
+  next(error);
+});
 
 // Initialize the database before opening the application connection pool.
 const databaseName = process.env.DB_NAME || 'invitation';
@@ -48,6 +58,7 @@ async function initializeDatabase() {
   try {
     await connection.query('CREATE DATABASE IF NOT EXISTS ?? CHARACTER SET utf8mb4', [databaseName]);
     await connection.query('USE ??', [databaseName]);
+    await createAuthTables(connection);
     await connection.query(`
       CREATE TABLE IF NOT EXISTS guestbook (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -56,6 +67,7 @@ async function initializeDatabase() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    await createInvitationTables(connection);
   } finally {
     await connection.end();
   }
@@ -67,6 +79,11 @@ async function initializeDatabase() {
     connectionLimit: 10,
     queueLimit: 0,
   });
+  app.use('/api', sessionMiddleware(pool.promise()));
+  app.use('/api/auth', createAuthRouter(pool.promise()));
+  app.use('/api/admin', createAdminRouter(pool.promise()));
+  app.use('/api/invitations', createInvitationRouter(pool.promise()));
+  app.get('/i/:slug', createInvitationHtmlHandler(pool.promise()));
   console.log('Database and guestbook table ready:', databaseName);
 }
 

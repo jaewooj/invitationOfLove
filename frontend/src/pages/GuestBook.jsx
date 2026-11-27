@@ -2,8 +2,11 @@ import { useState, useEffect, useCallback } from 'react';
 import { FiMessageSquare, FiRefreshCw } from 'react-icons/fi';
 import { apiBase } from '../config/wedding';
 import { requestJson } from '../utils/request';
+import { useWedding } from '../context/WeddingContext';
 
 export default function GuestBook() {
+  const { demo, slug } = useWedding();
+  const endpoint = slug ? `${apiBase}/invitations/${encodeURIComponent(slug)}/guestbook` : `${apiBase}/guestbook`;
   const [entries, setEntries] = useState([]);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
@@ -13,24 +16,26 @@ export default function GuestBook() {
   const [notice, setNotice] = useState('');
   const [visible, setVisible] = useState(3);
   const fetchEntries = useCallback(async signal => {
+    if (demo) { setLoading(false); return; }
     setLoading(true); setLoadError('');
     try {
-      const data = await requestJson(`${apiBase}/guestbook`, { signal });
+      const data = await requestJson(endpoint, { signal });
       if (!Array.isArray(data)) throw new Error('Invalid response');
       setEntries(data);
     } catch {
       if (signal?.aborted) return;
       setLoadError('축하 메시지를 불러오지 못했어요. 잠시 후 다시 시도해주세요.');
     } finally { if (!signal?.aborted) setLoading(false); }
-  }, []);
+  }, [demo, endpoint]);
   useEffect(() => { const request = new AbortController(); fetchEntries(request.signal); return () => request.abort(); }, [fetchEntries]);
   async function handleSubmit(event) {
     event.preventDefault();
+    if (demo) { setNotice('미리보기에서는 메시지가 저장되지 않아요.'); return; }
     if (saving) return;
     if (!name.trim() || !message.trim()) { setNotice('이름과 축하 메시지를 입력해주세요.'); return; }
     setSaving(true); setNotice('');
     try {
-      await requestJson(`${apiBase}/guestbook`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim(), message: message.trim() }) });
+      await requestJson(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim(), message: message.trim() }) });
       setName(''); setMessage(''); setNotice('따뜻한 축하 메시지를 남겨주셔서 감사합니다.');
       await fetchEntries();
     } catch { setNotice('저장 결과를 확인하지 못했어요. 새로고침으로 등록 여부를 확인한 뒤 다시 시도해주세요.'); }

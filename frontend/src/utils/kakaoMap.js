@@ -19,7 +19,7 @@ export function loadKakaoMap() {
     }
     if (window.kakao?.maps) { ready(); return; }
     script = document.createElement('script');
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(kakaoKey)}&autoload=false`;
+    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(kakaoKey)}&autoload=false&libraries=services`;
     script.async = true;
     script.onload = ready;
     script.onerror = () => fail(new Error('지도를 불러오지 못했습니다.'));

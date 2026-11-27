@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { FiHeart, FiCopy, FiPlus } from 'react-icons/fi';
-import { wedding } from '../config/wedding';
+import { useWedding } from '../context/WeddingContext';
 import { copyText } from '../utils/clipboard';
 
 export default function HeartGiftSection() {
+  const { wedding } = useWedding();
   const [notice, setNotice] = useState('');
   async function copy(account) {
     try { await copyText(account.account); setNotice(`${account.name}님의 계좌번호를 복사했어요.`); }

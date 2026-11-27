@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { wedding } from '../config/wedding';
+import { useWedding } from '../context/WeddingContext';
 
 export default function CountDown() {
+  const { wedding } = useWedding();
   const target = new Date(wedding.date).getTime();
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { FiX, FiChevronLeft, FiChevronRight, FiMaximize2 } from 'react-icons/fi';
-import { wedding } from '../config/wedding';
+import { useWedding } from '../context/WeddingContext';
 
 export default function Gallery() {
-  const [selected, setSelected] = useState(0);
+  const { wedding } = useWedding();
+  const [selection, setSelected] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef(null);
   const touch = useRef(null);
   const swiped = useRef(false);
   const images = wedding.images;
+  const selected = Math.min(selection, images.length - 1);
 
   useEffect(() => {
     if (!expanded) return;
@@ -19,7 +21,7 @@ export default function Gallery() {
     return () => { document.body.style.overflow = overflow; };
   }, [expanded]);
 
-  const move = step => setSelected(current => (current + step + images.length) % images.length);
+  const move = step => setSelected(current => (Math.min(current, images.length - 1) + step + images.length) % images.length);
   function close() {
     dialog.current.close();
     setExpanded(false);

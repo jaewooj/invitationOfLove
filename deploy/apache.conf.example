@@ -8,10 +8,15 @@
     ProxyPreserveHost On
     ProxyPass "/api/" "http://127.0.0.1:4040/api/"
     ProxyPassReverse "/api/" "http://127.0.0.1:4040/api/"
+    # Published pages are rendered with their own sharing metadata.
+    ProxyPass "/i/" "http://127.0.0.1:4040/i/"
+    ProxyPassReverse "/i/" "http://127.0.0.1:4040/i/"
 
     <Directory "/var/www/invitation/frontend/dist">
         Options -Indexes
         AllowOverride None
         Require all granted
+        # React routes must also work when opened directly or refreshed.
+        FallbackResource /index.html
     </Directory>
 </VirtualHost>
